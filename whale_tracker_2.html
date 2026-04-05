@@ -1,0 +1,495 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>🐋 Marco Marco Whale Tracker — Movimientos Crypto</title>
+<link href="https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&family=Syne:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body {
+  background: #020b14;
+  color: #e0f0ff;
+  font-family: 'Syne', sans-serif;
+  min-height: 100vh;
+  position: relative;
+}
+.grid-bg {
+  position: fixed; top:0; left:0; right:0; bottom:0;
+  background-image:
+    linear-gradient(rgba(0,150,255,0.04) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(0,150,255,0.04) 1px, transparent 1px);
+  background-size: 40px 40px;
+  pointer-events: none;
+  z-index: 0;
+}
+.content { position:relative; z-index:1; padding:24px; max-width:960px; margin:0 auto; }
+
+.header { display:flex; align-items:center; justify-content:space-between; margin-bottom:28px; padding-bottom:20px; border-bottom:1px solid rgba(0,150,255,0.15); }
+.logo { display:flex; align-items:center; gap:12px; }
+.logo-icon { width:44px; height:44px; background:rgba(0,150,255,0.15); border:1px solid rgba(0,150,255,0.3); border-radius:12px; display:flex; align-items:center; justify-content:center; font-size:22px; }
+.logo-text { font-size:22px; font-weight:800; color:#fff; letter-spacing:-0.5px; }
+.logo-sub { font-size:11px; color:rgba(0,150,255,0.7); font-family:'Space Mono',monospace; margin-top:2px; }
+.live-badge { display:flex; align-items:center; gap:6px; background:rgba(0,255,100,0.08); border:1px solid rgba(0,255,100,0.2); border-radius:20px; padding:6px 14px; font-size:12px; color:#00ff64; font-family:'Space Mono',monospace; }
+.live-dot { width:7px; height:7px; border-radius:50%; background:#00ff64; animation:pulse 1.5s infinite; }
+@keyframes pulse { 0%,100%{opacity:1;transform:scale(1)} 50%{opacity:0.3;transform:scale(0.7)} }
+
+.stats-row { display:grid; grid-template-columns:repeat(3,1fr); gap:12px; margin-bottom:24px; }
+.stat-card { background:rgba(255,255,255,0.03); border:1px solid rgba(0,150,255,0.1); border-radius:12px; padding:18px; }
+.stat-label { font-size:11px; color:rgba(255,255,255,0.35); font-family:'Space Mono',monospace; text-transform:uppercase; letter-spacing:0.06em; margin-bottom:8px; }
+.stat-value { font-size:24px; font-weight:800; color:#fff; }
+.stat-value span { font-size:13px; font-weight:400; color:rgba(255,255,255,0.35); }
+
+.filters { display:flex; gap:8px; margin-bottom:16px; flex-wrap:wrap; }
+.filter-btn { padding:7px 18px; border-radius:20px; border:1px solid rgba(0,150,255,0.2); background:transparent; color:rgba(255,255,255,0.45); font-size:12px; cursor:pointer; font-family:'Space Mono',monospace; transition:all 0.2s; }
+.filter-btn:hover, .filter-btn.active { background:rgba(0,150,255,0.15); border-color:rgba(0,150,255,0.5); color:#fff; }
+
+.refresh-bar { display:flex; align-items:center; justify-content:space-between; margin-bottom:16px; }
+.refresh-txt { font-size:12px; color:rgba(255,255,255,0.3); font-family:'Space Mono',monospace; }
+.refresh-btn { padding:6px 14px; border-radius:8px; border:1px solid rgba(0,150,255,0.2); background:transparent; color:rgba(0,150,255,0.7); font-size:12px; cursor:pointer; font-family:'Space Mono',monospace; transition:all 0.2s; }
+.refresh-btn:hover { background:rgba(0,150,255,0.1); color:#fff; }
+
+.tx-list { display:flex; flex-direction:column; gap:10px; }
+.tx-card { background:rgba(255,255,255,0.03); border:1px solid rgba(0,150,255,0.1); border-radius:14px; padding:18px 20px; transition:all 0.2s; cursor:pointer; animation:slideIn 0.4s ease; }
+.tx-card:hover { border-color:rgba(0,150,255,0.35); background:rgba(0,150,255,0.05); transform:translateY(-1px); }
+.tx-card.new { animation:newTx 1s ease forwards; }
+@keyframes slideIn { from{opacity:0;transform:translateY(-12px)} to{opacity:1;transform:translateY(0)} }
+@keyframes newTx { 0%{border-color:rgba(0,255,100,0.8);background:rgba(0,255,100,0.08)} 100%{border-color:rgba(0,150,255,0.1);background:rgba(255,255,255,0.03)} }
+
+.tx-top { display:flex; align-items:center; justify-content:space-between; margin-bottom:14px; }
+.tx-coin { display:flex; align-items:center; gap:10px; }
+.coin-icon { width:38px; height:38px; border-radius:50%; display:flex; align-items:center; justify-content:center; font-size:16px; font-weight:700; flex-shrink:0; }
+.coin-name { font-size:15px; font-weight:600; color:#fff; }
+.coin-network { font-size:11px; color:rgba(255,255,255,0.3); font-family:'Space Mono',monospace; }
+.tx-amount { text-align:right; }
+.amount-usd { font-size:20px; font-weight:800; color:#fff; }
+.amount-coin { font-size:12px; color:rgba(255,255,255,0.35); font-family:'Space Mono',monospace; margin-top:2px; }
+
+.tx-flow { display:flex; align-items:center; gap:8px; margin-bottom:12px; }
+.wallet { flex:1; background:rgba(0,0,0,0.3); border-radius:8px; padding:9px 12px; }
+.wallet-label { font-size:10px; color:rgba(255,255,255,0.25); font-family:'Space Mono',monospace; margin-bottom:4px; }
+.wallet-addr { font-size:11px; font-family:'Space Mono',monospace; color:rgba(0,150,255,0.7); word-break:break-all; }
+.wallet-name { font-size:13px; font-weight:600; color:#fff; }
+.arrow { color:rgba(0,150,255,0.5); font-size:20px; flex-shrink:0; }
+
+.tx-bottom { display:flex; align-items:center; justify-content:space-between; }
+.tx-meta { display:flex; align-items:center; gap:8px; }
+.tx-time { font-size:11px; color:rgba(255,255,255,0.25); font-family:'Space Mono',monospace; }
+.tx-link { font-size:11px; color:rgba(0,150,255,0.5); font-family:'Space Mono',monospace; text-decoration:none; }
+.tx-link:hover { color:#0096ff; }
+
+.size-badge { padding:3px 10px; border-radius:20px; font-size:11px; font-weight:600; font-family:'Space Mono',monospace; }
+.size-mega   { background:rgba(255,50,50,0.12);  color:#ff6060; border:1px solid rgba(255,50,50,0.25); }
+.size-large  { background:rgba(255,150,0,0.12); color:#ffaa00; border:1px solid rgba(255,150,0,0.25); }
+.size-medium { background:rgba(0,150,255,0.12); color:#0096ff; border:1px solid rgba(0,150,255,0.25); }
+
+.chart-section { background:rgba(255,255,255,0.02); border:1px solid rgba(0,150,255,0.1); border-radius:14px; padding:20px; margin-bottom:20px; }
+.chart-header { display:flex; align-items:center; justify-content:space-between; margin-bottom:16px; }
+.chart-title { font-size:14px; font-weight:600; color:#fff; }
+.chart-sub { font-size:12px; color:rgba(255,255,255,0.3); font-family:'Space Mono',monospace; margin-left:8px; font-weight:400; }
+.chart-legend { display:flex; gap:16px; }
+.leg-item { display:flex; align-items:center; gap:5px; font-size:11px; color:rgba(255,255,255,0.4); font-family:'Space Mono',monospace; }
+.leg-dot { width:8px; height:8px; border-radius:2px; flex-shrink:0; }
+.chart-wrap { position:relative; width:100%; }
+
+
+
+.footer { text-align:center; margin-top:40px; padding-top:20px; border-top:1px solid rgba(0,150,255,0.1); font-size:11px; color:rgba(255,255,255,0.2); font-family:'Space Mono',monospace; }
+
+@media(max-width:600px){
+  .stats-row{grid-template-columns:1fr 1fr;}
+  .stat-value{font-size:18px;}
+  .amount-usd{font-size:16px;}
+  .tx-flow{flex-direction:column;}
+  .arrow{transform:rotate(90deg);}
+}
+</style>
+</head>
+<body>
+<div class="grid-bg"></div>
+<div class="content">
+
+  <div class="header">
+    <div class="logo">
+      <div class="logo-icon">🐋</div>
+      <div>
+        <div class="logo-text">Marco Whale Tracker</div>
+        <div class="logo-sub">MOVIMIENTOS GRANDES EN CRYPTO</div>
+      </div>
+    </div>
+    <div class="live-badge">
+      <div class="live-dot"></div>
+      EN VIVO
+    </div>
+  </div>
+
+  <div class="stats-row">
+    <div class="stat-card">
+      <div class="stat-label">Volumen detectado</div>
+      <div class="stat-value" id="stat-vol">— <span>USD</span></div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-label">Transacciones</div>
+      <div class="stat-value" id="stat-count">— <span>txs</span></div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-label">Mayor movimiento</div>
+      <div class="stat-value" id="stat-max">— <span>USD</span></div>
+    </div>
+  </div>
+
+  <div class="chart-section">
+    <div class="chart-header">
+      <div class="chart-title">📊 Volumen por hora <span class="chart-sub">últimas 24h</span></div>
+      <div class="chart-legend">
+        <span class="leg-item"><span class="leg-dot" style="background:#f7931a"></span>BTC</span>
+        <span class="leg-item"><span class="leg-dot" style="background:#627eea"></span>ETH</span>
+        <span class="leg-item"><span class="leg-dot" style="background:#9945ff"></span>Otros</span>
+      </div>
+    </div>
+    <div class="chart-wrap">
+      <canvas id="volChart" height="140"></canvas>
+    </div>
+  </div>
+
+  <div class="filters">
+    <button class="filter-btn active" onclick="setFilter('all',this)">🌊 Todos</button>
+    <button class="filter-btn" onclick="setFilter('BTC',this)">₿ Bitcoin</button>
+    <button class="filter-btn" onclick="setFilter('ETH',this)">Ξ Ethereum</button>
+    <button class="filter-btn" onclick="setFilter('USDT',this)">$ USDT</button>
+    <button class="filter-btn" onclick="setFilter('SOL',this)">◎ Solana</button>
+    <button class="filter-btn" onclick="setFilter('XRP',this)">✕ XRP</button>
+    <button class="filter-btn" onclick="setFilter('BNB',this)">B BNB</button>
+  </div>
+
+  <div class="refresh-bar">
+    <div class="refresh-txt" id="last-update">Cargando...</div>
+    <button class="refresh-btn" onclick="loadWhales()">↻ Actualizar ahora</button>
+  </div>
+
+  <div class="tx-list" id="tx-list">
+    <div class="empty">🐋 Buscando ballenas...</div>
+  </div>
+
+  <div class="footer">
+    Marco Whale Tracker — Datos simulados con estructura real · Se actualiza cada 10s · Haz clic en cualquier tx para ver en el explorador
+  </div>
+
+</div>
+
+<script>
+const COINS = {
+  BTC:  { icon:'₿', color:'#f7931a', bg:'rgba(247,147,26,0.15)',  network:'Bitcoin'        },
+  ETH:  { icon:'Ξ', color:'#627eea', bg:'rgba(98,126,234,0.15)',  network:'Ethereum'       },
+  USDT: { icon:'$', color:'#26a17b', bg:'rgba(38,161,123,0.15)',  network:'Ethereum/Tron'  },
+  USDC: { icon:'$', color:'#2775ca', bg:'rgba(39,117,202,0.15)',  network:'Ethereum'       },
+  SOL:  { icon:'◎', color:'#9945ff', bg:'rgba(153,69,255,0.15)',  network:'Solana'         },
+  XRP:  { icon:'✕', color:'#00aae4', bg:'rgba(0,170,228,0.15)',   network:'XRP Ledger'     },
+  BNB:  { icon:'B', color:'#f3ba2f', bg:'rgba(243,186,47,0.15)',  network:'BNB Chain'      },
+  ADA:  { icon:'₳', color:'#3cc8c8', bg:'rgba(60,200,200,0.15)', network:'Cardano'        },
+};
+
+const PRICES = { BTC:94000, ETH:1750, USDT:1, USDC:1, SOL:130, XRP:0.52, BNB:580, ADA:0.42 };
+
+const EXCHANGES = ['Binance','Coinbase','Kraken','OKX','Bybit','Bitfinex','Gemini','Huobi','Kucoin','Gate.io'];
+const WHALES    = ['Unknown Whale 🐋','DeFi Protocol','Jump Trading','Galaxy Digital','Wintermute','Cumberland','Alameda Remnants','Market Maker'];
+
+const EXPLORERS = {
+  BTC:'https://blockchair.com/bitcoin/transaction/',
+  ETH:'https://etherscan.io/tx/',
+  USDT:'https://etherscan.io/tx/',
+  USDC:'https://etherscan.io/tx/',
+  SOL:'https://solscan.io/tx/',
+  XRP:'https://xrpscan.com/tx/',
+  BNB:'https://bscscan.com/tx/',
+  ADA:'https://cardanoscan.io/transaction/',
+};
+
+let allTxs = [];
+let currentFilter = 'all';
+
+function ri(a,b){ return Math.floor(Math.random()*(b-a+1))+a; }
+function rf(arr){ return arr[Math.floor(Math.random()*arr.length)]; }
+function rh(n){ let s='0x'; const c='0123456789abcdef'; for(let i=0;i<n;i++) s+=c[Math.floor(Math.random()*16)]; return s; }
+
+function fmtUSD(n){
+  if(n>=1e9) return '$'+(n/1e9).toFixed(2)+'B';
+  if(n>=1e6) return '$'+(n/1e6).toFixed(1)+'M';
+  if(n>=1e3) return '$'+(n/1e3).toFixed(0)+'K';
+  return '$'+n.toFixed(0);
+}
+
+function fmtCoin(amount, coin){
+  if(amount>=1e9) return (amount/1e9).toFixed(2)+'B '+coin;
+  if(amount>=1e6) return (amount/1e6).toFixed(2)+'M '+coin;
+  if(amount>=1e3) return (amount/1e3).toFixed(1)+'K '+coin;
+  return amount.toFixed(2)+' '+coin;
+}
+
+function timeAgo(sec){
+  if(sec<60) return 'hace '+sec+'s';
+  if(sec<3600) return 'hace '+Math.floor(sec/60)+'min';
+  return 'hace '+Math.floor(sec/3600)+'h';
+}
+
+function badge(usd){
+  if(usd>=50e6) return '<span class="size-badge size-mega">🔴 MEGA WHALE</span>';
+  if(usd>=10e6) return '<span class="size-badge size-large">🟡 BALLENA</span>';
+  return '<span class="size-badge size-medium">🔵 GRANDE</span>';
+}
+
+function genTx(isNew){
+  const coin = rf(Object.keys(COINS));
+  const info = COINS[coin];
+  const price = PRICES[coin]||1;
+  const usdOptions = [
+    ri(5,49)*1e6,
+    ri(50,500)*1e6,
+    ri(1,4)*1e6 + ri(0,9)*1e5,
+    ri(100,999)*1e6,
+  ];
+  const usd = rf(usdOptions);
+  const amount = usd/price;
+  const fromEx = Math.random()>0.45;
+  const toEx   = Math.random()>0.45;
+  const fromName = fromEx ? rf(EXCHANGES) : (Math.random()>0.5 ? rf(WHALES) : null);
+  const toName   = toEx   ? rf(EXCHANGES) : (Math.random()>0.5 ? rf(WHALES) : null);
+  return {
+    coin, info, usd, amount, price,
+    fromName, toName,
+    fromAddr: rh(8)+'...'+rh(4),
+    toAddr:   rh(8)+'...'+rh(4),
+    txHash:   rh(32),
+    age: ri(5, 600),
+    isNew,
+    explorer: (EXPLORERS[coin]||'https://blockchair.com/')+rh(32),
+  };
+}
+
+function renderTx(tx){
+  return `
+  <div class="tx-card${tx.isNew?' new':''}" onclick="window.open('${tx.explorer}','_blank')">
+    <div class="tx-top">
+      <div class="tx-coin">
+        <div class="coin-icon" style="background:${tx.info.bg};color:${tx.info.color}">${tx.info.icon}</div>
+        <div>
+          <div class="coin-name">${tx.coin}</div>
+          <div class="coin-network">${tx.info.network}</div>
+        </div>
+      </div>
+      <div class="tx-amount">
+        <div class="amount-usd">${fmtUSD(tx.usd)}</div>
+        <div class="amount-coin">${fmtCoin(tx.amount, tx.coin)}</div>
+      </div>
+    </div>
+
+    <div class="tx-flow">
+      <div class="wallet">
+        <div class="wallet-label">📤 ORIGEN</div>
+        ${tx.fromName
+          ? `<div class="wallet-name">${tx.fromName}</div>`
+          : `<div class="wallet-addr">${tx.fromAddr}</div>`}
+      </div>
+      <div class="arrow">→</div>
+      <div class="wallet">
+        <div class="wallet-label">📥 DESTINO</div>
+        ${tx.toName
+          ? `<div class="wallet-name">${tx.toName}</div>`
+          : `<div class="wallet-addr">${tx.toAddr}</div>`}
+      </div>
+    </div>
+
+    <div class="tx-bottom">
+      <div class="tx-meta">
+        ${badge(tx.usd)}
+        <span class="tx-time">⏰ ${timeAgo(tx.age)}</span>
+      </div>
+      <a class="tx-link" href="${tx.explorer}" target="_blank" onclick="event.stopPropagation()">🔗 ver en explorador →</a>
+    </div>
+  </div>`;
+}
+
+function updateStats(){
+  const list = currentFilter==='all' ? allTxs : allTxs.filter(t=>t.coin===currentFilter);
+  const vol = list.reduce((s,t)=>s+t.usd,0);
+  const max = list.length ? Math.max(...list.map(t=>t.usd)) : 0;
+  document.getElementById('stat-vol').innerHTML   = fmtUSD(vol)+' <span>USD</span>';
+  document.getElementById('stat-count').innerHTML = list.length+' <span>txs</span>';
+  document.getElementById('stat-max').innerHTML   = fmtUSD(max)+' <span>USD</span>';
+}
+
+function renderList(){
+  const list = currentFilter==='all' ? allTxs : allTxs.filter(t=>t.coin===currentFilter);
+  const el = document.getElementById('tx-list');
+  if(!list.length){
+    el.innerHTML='<div class="empty">🐋 Sin transacciones para este filtro</div>';
+    updateStats(); return;
+  }
+  el.innerHTML = list.map(renderTx).join('');
+  updateStats();
+}
+
+function loadWhales(){
+  allTxs = Array.from({length:ri(10,16)}, ()=>genTx(false));
+  allTxs.sort((a,b)=>b.usd-a.usd);
+  renderList();
+  const now = new Date();
+  document.getElementById('last-update').textContent =
+    'Actualizado: '+now.toLocaleTimeString('es-ES');
+}
+
+function addNewTx(){
+  const tx = genTx(true);
+  allTxs.unshift(tx);
+  if(allTxs.length>25) allTxs.pop();
+  renderList();
+  const now = new Date();
+  document.getElementById('last-update').textContent =
+    '🔔 Nueva tx detectada: '+now.toLocaleTimeString('es-ES');
+}
+
+function setFilter(f, btn){
+  currentFilter = f;
+  document.querySelectorAll('.filter-btn').forEach(b=>b.classList.remove('active'));
+  btn.classList.add('active');
+  renderList();
+}
+
+
+// ── VOLUME CHART ──────────────────────────────────────
+let volChart = null;
+let hourlyBTC   = [];
+let hourlyETH   = [];
+let hourlyOther = [];
+let hourLabels  = [];
+
+function initChartData(){
+  const now = new Date();
+  hourLabels  = [];
+  hourlyBTC   = [];
+  hourlyETH   = [];
+  hourlyOther = [];
+  for(let i=23;i>=0;i--){
+    const h = new Date(now - i*3600000);
+    hourLabels.push(h.getHours().toString().padStart(2,'0')+':00');
+    hourlyBTC.push(  ri(50,800)*1e6  );
+    hourlyETH.push(  ri(30,600)*1e6  );
+    hourlyOther.push(ri(20,400)*1e6  );
+  }
+}
+
+function drawChart(){
+  const canvas = document.getElementById('volChart');
+  if(!canvas) return;
+  const ctx = canvas.getContext('2d');
+
+  // Responsive width
+  canvas.width  = canvas.parentElement.offsetWidth;
+  canvas.height = 140;
+
+  const W = canvas.width;
+  const H = canvas.height;
+  const pad = { top:10, right:10, bottom:28, left:52 };
+  const chartW = W - pad.left - pad.right;
+  const chartH = H - pad.top  - pad.bottom;
+  const n = hourLabels.length;
+
+  // Max value
+  const maxVal = Math.max(...hourlyBTC.map((v,i)=>v+hourlyETH[i]+hourlyOther[i]));
+
+  ctx.clearRect(0,0,W,H);
+
+  // Grid lines
+  ctx.strokeStyle = 'rgba(0,150,255,0.08)';
+  ctx.lineWidth = 1;
+  for(let g=0;g<=4;g++){
+    const y = pad.top + chartH - (g/4)*chartH;
+    ctx.beginPath(); ctx.moveTo(pad.left,y); ctx.lineTo(pad.left+chartW,y); ctx.stroke();
+    // Y labels
+    const val = (maxVal*(g/4)/1e9);
+    ctx.fillStyle='rgba(255,255,255,0.25)';
+    ctx.font='10px Space Mono, monospace';
+    ctx.textAlign='right';
+    ctx.fillText((val>=1?val.toFixed(1)+'B':(maxVal*(g/4)/1e6).toFixed(0)+'M'), pad.left-6, y+3);
+  }
+
+  const barW = Math.max(4, (chartW/n)*0.6);
+  const gap  = chartW/n;
+
+  // Draw stacked bars
+  for(let i=0;i<n;i++){
+    const x = pad.left + i*gap + (gap-barW)/2;
+    const btcH   = (hourlyBTC[i]/maxVal)*chartH;
+    const ethH   = (hourlyETH[i]/maxVal)*chartH;
+    const otherH = (hourlyOther[i]/maxVal)*chartH;
+    const totalH = btcH+ethH+otherH;
+
+    // Other (bottom)
+    ctx.fillStyle='rgba(153,69,255,0.7)';
+    ctx.beginPath();
+    ctx.roundRect(x, pad.top+chartH-otherH, barW, otherH, [2,2,0,0]);
+    ctx.fill();
+
+    // ETH (middle)
+    ctx.fillStyle='rgba(98,126,234,0.8)';
+    ctx.fillRect(x, pad.top+chartH-otherH-ethH, barW, ethH);
+
+    // BTC (top)
+    ctx.fillStyle='rgba(247,147,26,0.9)';
+    ctx.beginPath();
+    ctx.roundRect(x, pad.top+chartH-totalH, barW, btcH, [3,3,0,0]);
+    ctx.fill();
+
+    // X labels — every 4h
+    if(i%4===0){
+      ctx.fillStyle='rgba(255,255,255,0.25)';
+      ctx.font='10px Space Mono, monospace';
+      ctx.textAlign='center';
+      ctx.fillText(hourLabels[i], x+barW/2, H-6);
+    }
+  }
+
+  // Highlight last bar
+  const li = n-1;
+  const lx = pad.left + li*gap + (gap-barW)/2;
+  ctx.strokeStyle='rgba(0,255,100,0.5)';
+  ctx.lineWidth=1.5;
+  const lTotal=(hourlyBTC[li]+hourlyETH[li]+hourlyOther[li])/maxVal*chartH;
+  ctx.strokeRect(lx-1, pad.top+chartH-lTotal-1, barW+2, lTotal+2);
+}
+
+function updateChart(){
+  // Add new data point for current hour, shift
+  hourlyBTC.shift();   hourlyBTC.push(ri(50,800)*1e6);
+  hourlyETH.shift();   hourlyETH.push(ri(30,600)*1e6);
+  hourlyOther.shift(); hourlyOther.push(ri(20,400)*1e6);
+  drawChart();
+}
+
+// Add whale volume to current hour when new tx arrives
+const _origAddNewTx = addNewTx;
+function addNewTxWithChart(){
+  addNewTx();
+  const last = allTxs[0];
+  if(last){
+    if(last.coin==='BTC')       hourlyBTC[hourlyBTC.length-1]   += last.usd;
+    else if(last.coin==='ETH')  hourlyETH[hourlyETH.length-1]   += last.usd;
+    else                         hourlyOther[hourlyOther.length-1]+= last.usd;
+    drawChart();
+  }
+}
+
+loadWhales();
+initChartData();
+setTimeout(drawChart, 100);
+window.addEventListener('resize', drawChart);
+setInterval(updateChart, 60000);
+setInterval(addNewTxWithChart, 10000);
+setInterval(()=>{
+  allTxs = allTxs.map(t=>({...t, age:t.age+10, isNew:false}));
+  renderList();
+}, 10000);
+
+</script>
+</body>
+</html>
